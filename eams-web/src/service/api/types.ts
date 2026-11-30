@@ -63,3 +63,9 @@ export interface CourseAddDTO {
   courseName: string;
   description: string;
 }
+
+export interface CourseUpdateDTO {
+  id: number;
+  courseName: string;
+  description: string;
+}

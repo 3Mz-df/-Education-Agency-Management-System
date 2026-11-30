@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.eams.common.api.PageResult;
 import com.eams.course.dto.CourseAddDTO;
 import com.eams.course.dto.CourseQueryDTO;
+import com.eams.course.dto.CourseUpdateDTO;
 import com.eams.course.entity.EduCourse;
 
 /**
@@ -19,5 +20,15 @@ public interface EduCourseService extends IService<EduCourse> {
 
     //分页查询课程
     PageResult<EduCourse> pageQuery(CourseQueryDTO courseQueryDTO);
+
+    //修改课程
+    void updateCourse(CourseUpdateDTO courseUpdateDTO);
+
+    //课程状态 上架
+    void publishedCourse(Long id);
+    //课程状态 下架
+    void offShelfCourse(Long id);
+
+
 }
 

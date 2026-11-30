@@ -1,6 +1,7 @@
 package com.eams.course.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.eams.common.api.PageResult;
@@ -8,10 +9,13 @@ import com.eams.common.enums.ResultCode;
 import com.eams.common.exception.BizException;
 import com.eams.course.dto.CourseAddDTO;
 import com.eams.course.dto.CourseQueryDTO;
+import com.eams.course.dto.CourseUpdateDTO;
 import com.eams.course.entity.EduCourse;
+import com.eams.course.enums.CourseStatus;
 import com.eams.course.mapper.EduCourseMapper;
 import com.eams.course.service.EduCourseService;
 import org.springframework.stereotype.Service;
+import java.time.LocalDateTime;
 
 /**
  * 课程业务实现
@@ -77,5 +81,95 @@ public class EduCourseServiceImpl
                 page1.getTotal(),
                 page1.getRecords()
         );
+    }
+
+    //修改课程
+    @Override
+    public void updateCourse(CourseUpdateDTO courseUpdateDTO){
+        //确认课程存在，查不到抛出“课程不存在”
+        this.getCourseDetail(courseUpdateDTO.getId());
+
+        //简介未传或传入null统一按清空处理
+        String description = courseUpdateDTO.getDescription();
+        if (description == null){
+            description = "";
+        }
+
+        //指定要修改的记录 要更新的字段
+        LambdaUpdateWrapper<EduCourse> wrapper = new LambdaUpdateWrapper<>();
+
+        wrapper.eq(EduCourse::getId, courseUpdateDTO.getId())
+                .set(EduCourse::getCourseName, courseUpdateDTO.getCourseName().trim())
+                .set(EduCourse::getDescription, description)
+                .set(EduCourse::getUpdateTime, LocalDateTime.now());
+
+        //执行修改
+        boolean updated = this.update(wrapper);
+        if(!updated){
+            throw new BizException("课程修改失败，请刷新后重试");
+        }
+    }
+
+    //课程状态（上架）
+    @Override
+    public void publishedCourse(Long id){
+        //查询课程 不存在时在详情方法中抛出异常
+        EduCourse course = this.getCourseDetail(id);
+        Integer currentStatus = course.getStatus();
+
+        //检查是否有值
+        if (currentStatus == null){
+            throw new BizException("课程状态异常，无法上架");
+        }
+
+        //不允许重复上架
+        if (currentStatus == CourseStatus.PUBLISHED.getCode()){
+            throw new BizException("课程已上架，请勿重复操作");
+        }
+
+        //限定只有草稿或下架课程才能上架
+        if (currentStatus != CourseStatus.DRAFT.getCode() && currentStatus != CourseStatus.OFF_SHELF.getCode()){
+            throw new BizException("当前课程d状态不允许上架");
+        }
+
+        //指定要更新的课程，并设置上架状态和修改时间
+        LambdaUpdateWrapper<EduCourse> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(EduCourse::getId,id)
+                .eq(EduCourse::getStatus,currentStatus)
+                .set(EduCourse::getStatus,CourseStatus.PUBLISHED.getCode())
+                .set(EduCourse::getUpdateTime,LocalDateTime.now());
+
+        //执行数据库更新
+        boolean updated = this.update(wrapper);
+        if (!updated){
+            throw new BizException("课程上架失败，请刷新后重试");
+        }
+    }
+
+    //课程状态（下架）
+    @Override
+    public void offShelfCourse(Long id){
+        //查询课程 不存在时在详情方法中抛出异常\
+        EduCourse course = this.getCourseDetail(id);
+        Integer currentStatus = course.getStatus();
+        if (currentStatus == null){
+            throw new BizException("课程状态异常，无法下架");
+        }
+        if (currentStatus == CourseStatus.OFF_SHELF.getCode()){
+            throw new BizException("课程已下架，请勿重复操作");
+        }
+        if (currentStatus != CourseStatus.PUBLISHED.getCode()){
+            throw new BizException("当前课程状态不允许下架");
+        }
+        LambdaUpdateWrapper<EduCourse> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(EduCourse::getId,id)
+                .eq(EduCourse::getStatus,currentStatus)
+                .set(EduCourse::getStatus,CourseStatus.OFF_SHELF.getCode())
+                .set(EduCourse::getUpdateTime,LocalDateTime.now());
+
+        boolean updated = this.update(wrapper);
+        if (!updated){
+            throw new BizException("课程下架失败，请刷新后重试");
+        }
     }
 }

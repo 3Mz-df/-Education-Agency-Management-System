@@ -1,9 +1,16 @@
 <script setup lang="ts">
-import { h, onMounted, reactive, ref, shallowRef } from 'vue';
-import { NButton, NTag } from 'naive-ui';
+import { computed, h, onMounted, reactive, ref, shallowRef } from 'vue';
+import { NButton, NSpace, NTag } from 'naive-ui';
 import type { DataTableColumns, FormInst, FormRules } from 'naive-ui';
 import { displayText, formatDateTime } from '@/utils/eams';
-import { fetchAddCourse, fetchCourseDetail, fetchCoursePage } from '@/service/api';
+import {
+  fetchAddCourse,
+  fetchCourseDetail,
+  fetchCoursePage,
+  fetchOffShelfCourse,
+  fetchPublishCourse,
+  fetchUpdateCourse
+} from '@/service/api';
 import type { Course } from '@/service/api';
 
 defineOptions({ name: 'Course' });
@@ -14,10 +21,24 @@ const loadError = ref('');
 const filters = reactive({ keyword: '', status: null as number | null });
 const detailCourse = shallowRef<Course | null>(null);
 const detailLoadingId = ref<number | null>(null);
-const showAdd = ref(false);
+const showEditor = ref(false);
+const editingCourse = shallowRef<Course | null>(null);
+const editLoadingId = ref<number | null>(null);
+const statusCourse = shallowRef<Course | null>(null);
+const statusSaving = ref(false);
 const saving = ref(false);
 const formRef = ref<FormInst | null>(null);
 const form = reactive({ courseName: '', description: '' });
+const actionBlocked = computed(
+  () =>
+    detailLoadingId.value !== null ||
+    editLoadingId.value !== null ||
+    detailCourse.value !== null ||
+    showEditor.value ||
+    statusCourse.value !== null ||
+    saving.value ||
+    statusSaving.value
+);
 let requestVersion = 0;
 const pagination = reactive({
   page: 1,
@@ -64,20 +85,55 @@ const columns: DataTableColumns<Course> = [
   {
     title: '操作',
     key: 'actions',
-    width: 100,
+    width: 240,
     fixed: 'right',
     render: row =>
       h(
-        NButton,
+        NSpace,
+        { size: 4, wrap: false },
         {
-          size: 'small',
-          quaternary: true,
-          type: 'primary',
-          loading: detailLoadingId.value === row.id,
-          disabled: detailLoadingId.value !== null && detailLoadingId.value !== row.id,
-          onClick: () => openDetail(row.id)
-        },
-        { default: () => '详情' }
+          default: () => [
+            h(
+              NButton,
+              {
+                size: 'small',
+                quaternary: true,
+                type: 'primary',
+                loading: detailLoadingId.value === row.id,
+                disabled: actionBlocked.value || loading.value,
+                onClick: () => openDetail(row.id)
+              },
+              { default: () => '详情' }
+            ),
+            h(
+              NButton,
+              {
+                size: 'small',
+                quaternary: true,
+                type: 'primary',
+                loading: editLoadingId.value === row.id,
+                disabled: actionBlocked.value || loading.value,
+                onClick: () => openEdit(row.id)
+              },
+              { default: () => '编辑' }
+            ),
+            ...([0, 1, 2].includes(row.status)
+              ? [
+                  h(
+                    NButton,
+                    {
+                      size: 'small',
+                      quaternary: true,
+                      type: row.status === 1 ? 'warning' : 'success',
+                      disabled: actionBlocked.value || loading.value,
+                      onClick: () => confirmStatus(row)
+                    },
+                    { default: () => (row.status === 1 ? '下架' : '上架') }
+                  )
+                ]
+              : [])
+          ]
+        }
       )
   }
 ];
@@ -100,7 +156,7 @@ async function loadCourses() {
       keyword: filters.keyword.trim() || undefined,
       status: filters.status ?? undefined
     });
-    // 新增后的刷新优先，较早发出的列表请求不能覆盖最新结果。
+    // 操作后的刷新优先，较早发出的列表请求不能覆盖最新结果。
     if (version !== requestVersion) return;
     if (result.error !== null) {
       loadError.value = result.error;
@@ -121,22 +177,39 @@ async function loadCourses() {
 }
 
 function openAdd() {
-  if (detailLoadingId.value !== null || detailCourse.value !== null) return;
+  if (actionBlocked.value) return;
+  editingCourse.value = null;
   Object.assign(form, { courseName: '', description: '' });
   formRef.value?.restoreValidation();
-  showAdd.value = true;
+  showEditor.value = true;
 }
 
-function closeAdd() {
-  if (!saving.value) showAdd.value = false;
+function closeEditor() {
+  if (!saving.value) showEditor.value = false;
 }
 
 function handleModalChange(show: boolean) {
-  if (!show) closeAdd();
+  if (!show) closeEditor();
+}
+
+async function openEdit(id: number) {
+  if (actionBlocked.value) return;
+  editLoadingId.value = id;
+  try {
+    // 编辑前重新读取详情，表单使用独立副本，取消时不会改动列表。
+    const result = await fetchCourseDetail(id);
+    if (result.error !== null) return;
+    editingCourse.value = result.data;
+    Object.assign(form, { courseName: result.data.courseName, description: result.data.description ?? '' });
+    formRef.value?.restoreValidation();
+    showEditor.value = true;
+  } finally {
+    editLoadingId.value = null;
+  }
 }
 
 async function openDetail(id: number) {
-  if (detailLoadingId.value !== null || showAdd.value || detailCourse.value !== null) return;
+  if (actionBlocked.value) return;
   detailLoadingId.value = id;
   try {
     // 每次打开都按 ID 查询最新详情，避免直接使用列表里的旧数据。
@@ -176,26 +249,59 @@ function changePageSize(size: number) {
   search();
 }
 
-async function addCourse() {
+async function saveCourse() {
   if (saving.value) return;
-  form.courseName = form.courseName.trim();
-  try {
-    await formRef.value?.validate();
-  } catch {
-    return;
-  }
   saving.value = true;
   try {
-    const result = await fetchAddCourse({ courseName: form.courseName, description: form.description.trim() });
+    form.courseName = form.courseName.trim();
+    try {
+      await formRef.value?.validate();
+    } catch {
+      return;
+    }
+    const data = { courseName: form.courseName, description: form.description.trim() };
+    const result = editingCourse.value
+      ? await fetchUpdateCourse({ ...data, id: editingCourse.value.id })
+      : await fetchAddCourse(data);
     if (result.error !== null) return;
-    window.$message?.success(`课程创建成功，ID：${result.data}`);
-    showAdd.value = false;
-    // 新课程以草稿保存，清除筛选后回到第一页，便于立即查看。
-    Object.assign(filters, { keyword: '', status: null });
-    pagination.page = 1;
+    window.$message?.success(editingCourse.value ? '课程修改成功' : `课程创建成功，ID：${result.data}`);
+    showEditor.value = false;
+    if (!editingCourse.value) {
+      // 新课程以草稿保存，清除筛选后回到第一页，便于立即查看。
+      Object.assign(filters, { keyword: '', status: null });
+      pagination.page = 1;
+    }
     await loadCourses();
   } finally {
     saving.value = false;
+  }
+}
+
+function confirmStatus(course: Course) {
+  if (actionBlocked.value || ![0, 1, 2].includes(course.status)) return;
+  statusCourse.value = course;
+}
+
+function closeStatus() {
+  if (!statusSaving.value) statusCourse.value = null;
+}
+
+function handleStatusVisible(show: boolean) {
+  if (!show) closeStatus();
+}
+
+async function changeStatus() {
+  if (statusSaving.value || !statusCourse.value) return;
+  statusSaving.value = true;
+  const course = statusCourse.value;
+  try {
+    const result = course.status === 1 ? await fetchOffShelfCourse(course.id) : await fetchPublishCourse(course.id);
+    if (result.error === null) window.$message?.success(course.status === 1 ? '课程已下架' : '课程已上架');
+    statusCourse.value = null;
+    // 后端负责校验真实状态；无论成功还是状态已被其他请求修改，都重新读取列表。
+    await loadCourses();
+  } finally {
+    statusSaving.value = false;
   }
 }
 
@@ -208,13 +314,14 @@ onMounted(loadCourses);
       <template #header-extra>
         <NSpace>
           <NButton :loading="loading" @click="loadCourses">刷新</NButton>
-          <NButton type="primary" :disabled="detailLoadingId !== null" @click="openAdd">新增课程</NButton>
+          <NButton type="primary" :disabled="actionBlocked || loading" @click="openAdd">新增课程</NButton>
         </NSpace>
       </template>
       <div class="mb-16px flex flex-wrap items-center gap-12px">
         <NInput
           v-model:value="filters.keyword"
           placeholder="搜索课程名称"
+          aria-label="课程名称关键词"
           :maxlength="100"
           clearable
           class="w-260px max-w-full"
@@ -225,6 +332,7 @@ onMounted(loadCourses);
           :options="statusOptions"
           clearable
           placeholder="全部状态"
+          aria-label="课程状态筛选"
           class="w-140px"
         />
         <NButton type="primary" :loading="loading" @click="search">查询</NButton>
@@ -241,7 +349,7 @@ onMounted(loadCourses);
         :loading="loading"
         :row-key="rowKey"
         :pagination="pagination"
-        :scroll-x="1100"
+        :scroll-x="1260"
         @update:page="changePage"
         @update:page-size="changePageSize"
       />
@@ -278,16 +386,20 @@ onMounted(loadCourses);
       </template>
     </NModal>
     <NModal
-      :show="showAdd"
+      :show="showEditor"
       preset="card"
-      title="新增课程"
+      :title="editingCourse ? '编辑课程' : '新增课程'"
       class="w-580px max-w-95vw"
       :mask-closable="!saving"
       :close-on-esc="!saving"
       :closable="!saving"
+      content-style="max-height: 65vh; overflow-y: auto"
       @update:show="handleModalChange"
     >
-      <NForm ref="formRef" :model="form" :rules="rules" label-placement="top">
+      <p v-if="editingCourse" class="mb-16px text-14px" style="color: var(--eams-muted)">
+        课程 ID：{{ editingCourse.id }} · 当前状态：{{ courseStatus(editingCourse.status) }}
+      </p>
+      <NForm ref="formRef" :model="form" :rules="rules" :disabled="saving" label-placement="top">
         <NFormItem label="课程名称" path="courseName">
           <NInput v-model:value="form.courseName" placeholder="请输入课程名称" :maxlength="100" show-count />
         </NFormItem>
@@ -295,7 +407,7 @@ onMounted(loadCourses);
           <NInput
             v-model:value="form.description"
             type="textarea"
-            placeholder="请输入课程简介（选填）"
+            :placeholder="editingCourse ? '选填，留空将清空原有简介' : '请输入课程简介（选填）'"
             :maxlength="1000"
             show-count
             :autosize="{ minRows: 4, maxRows: 8 }"
@@ -304,8 +416,40 @@ onMounted(loadCourses);
       </NForm>
       <template #footer>
         <NSpace justify="end">
-          <NButton :disabled="saving" @click="closeAdd">取消</NButton>
-          <NButton type="primary" :loading="saving" @click="addCourse">保存草稿</NButton>
+          <NButton :disabled="saving" @click="closeEditor">取消</NButton>
+          <NButton type="primary" :loading="saving" @click="saveCourse">
+            {{ editingCourse ? '保存修改' : '保存草稿' }}
+          </NButton>
+        </NSpace>
+      </template>
+    </NModal>
+    <NModal
+      v-if="statusCourse"
+      :show="true"
+      preset="card"
+      :title="statusCourse.status === 1 ? '下架课程' : '上架课程'"
+      class="w-480px max-w-95vw"
+      :mask-closable="!statusSaving"
+      :close-on-esc="!statusSaving"
+      :closable="!statusSaving"
+      @update:show="handleStatusVisible"
+    >
+      <p class="break-all leading-7">
+        确定{{ statusCourse.status === 1 ? '下架' : '上架' }}课程「{{ statusCourse.courseName }}」吗？
+      </p>
+      <p class="mt-8px text-14px" style="color: var(--eams-muted)">
+        {{ statusCourse.status === 1 ? '下架后可再次上架。' : '确认后课程状态将变为上架。' }}
+      </p>
+      <template #footer>
+        <NSpace justify="end">
+          <NButton :disabled="statusSaving" @click="closeStatus">取消</NButton>
+          <NButton
+            :type="statusCourse.status === 1 ? 'warning' : 'primary'"
+            :loading="statusSaving"
+            @click="changeStatus"
+          >
+            {{ statusCourse.status === 1 ? '确认下架' : '确认上架' }}
+          </NButton>
         </NSpace>
       </template>
     </NModal>

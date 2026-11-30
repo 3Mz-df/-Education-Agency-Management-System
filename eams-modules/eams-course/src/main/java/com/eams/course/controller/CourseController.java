@@ -4,6 +4,7 @@ import com.eams.common.api.PageResult;
 import com.eams.common.api.Result;
 import com.eams.course.dto.CourseAddDTO;
 import com.eams.course.dto.CourseQueryDTO;
+import com.eams.course.dto.CourseUpdateDTO;
 import com.eams.course.entity.EduCourse;
 import com.eams.course.service.EduCourseService;
 import jakarta.validation.Valid;
@@ -53,5 +54,26 @@ public class CourseController {
     public Result<PageResult<EduCourse>> page(@Valid @ModelAttribute @ParameterObject CourseQueryDTO queryDTO){
         PageResult<EduCourse> pageResult = eduCourseService.pageQuery(queryDTO);
         return Result.success(pageResult);
+    }
+
+    //修改课程
+    @PutMapping
+    public Result<Void> update(@Valid @RequestBody CourseUpdateDTO courseUpdateDTO){
+        eduCourseService.updateCourse(courseUpdateDTO);
+        return Result.success();
+    }
+
+    //课程状态上下架
+    //上架
+    @PutMapping("/{id}/publish")
+    public Result<Void> publish(@PathVariable("id") Long id) {
+        eduCourseService.publishedCourse(id);
+        return Result.success();
+    }
+    //下架
+    @PutMapping("/{id}/offShelf")
+    public Result<Void> offShelf(@PathVariable("id") Long id) {
+        eduCourseService.offShelfCourse(id);
+        return Result.success();
     }
 }
