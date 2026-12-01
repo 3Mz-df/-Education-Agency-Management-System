@@ -87,6 +87,17 @@ export const generatedRoutes: GeneratedRoute[] = [
     }
   },
   {
+    name: 'package',
+    path: '/package',
+    component: 'layout.base$view.package',
+    meta: {
+      title: 'package',
+      i18nKey: 'route.package',
+      icon: 'mdi:package-variant-closed',
+      order: 4
+    }
+  },
+  {
     name: 'user',
     path: '/user',
     component: 'layout.base$view.user',

@@ -231,6 +231,7 @@ const local: App.I18n.Schema = {
     'iframe-page': 'Iframe',
     home: 'Home',
     course: 'Course Management',
+    package: 'Course Packages',
     user: 'User Management'
   },
   page: {

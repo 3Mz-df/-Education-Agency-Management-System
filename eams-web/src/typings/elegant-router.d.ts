@@ -24,6 +24,7 @@ declare module "@elegant-router/types" {
     "home": "/home";
     "iframe-page": "/iframe-page/:url";
     "login": "/login/:module(pwd-login|code-login|register|reset-pwd|bind-wechat)?";
+    "package": "/package";
     "user": "/user";
   };
 
@@ -63,6 +64,7 @@ declare module "@elegant-router/types" {
     | "home"
     | "iframe-page"
     | "login"
+    | "package"
     | "user"
   >;
 
@@ -87,6 +89,7 @@ declare module "@elegant-router/types" {
     | "login"
     | "course"
     | "home"
+    | "package"
     | "user"
   >;
 

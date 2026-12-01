@@ -11,6 +11,7 @@ import com.eams.course.dto.CourseAddDTO;
 import com.eams.course.dto.CourseQueryDTO;
 import com.eams.course.dto.CourseUpdateDTO;
 import com.eams.course.entity.EduCourse;
+import com.eams.course.entity.EduPackage;
 import com.eams.course.enums.CourseStatus;
 import com.eams.course.mapper.EduCourseMapper;
 import com.eams.course.service.EduCourseService;
@@ -170,6 +171,36 @@ public class EduCourseServiceImpl
         boolean updated = this.update(wrapper);
         if (!updated){
             throw new BizException("课程下架失败，请刷新后重试");
+        }
+    }
+
+    //删除课程
+    @Override
+    public void deleteCourse(Long id){
+        //查询课程 不存在时在详情方法中抛出异常
+        EduCourse course = this.getCourseDetail(id);
+        Integer currentStatus = course.getStatus();
+
+        //检查课程状态
+        if (currentStatus == null){
+            throw new BizException("课程状态异常，无法删除");
+        }
+        //删除上架课程时抛异常提醒下架
+        if (currentStatus == CourseStatus.PUBLISHED.getCode()){
+            throw new BizException("请先下架课程再进行删除操作");
+        }
+        //只允许删除下架课程和草稿
+        if(currentStatus != CourseStatus.OFF_SHELF.getCode() && currentStatus != CourseStatus.DRAFT.getCode()){
+            throw new BizException("当前课程状态不允许删除");
+        }
+        //设置删除条件：ID匹配，状态任然和查询时一致
+        LambdaQueryWrapper<EduCourse> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(EduCourse::getId, id)
+                .eq(EduCourse::getStatus, currentStatus);
+        //执行删除
+        boolean deleted = this.remove(wrapper);
+        if (!deleted){
+            throw new BizException("课程删除失败，请刷新后重试");
         }
     }
 }

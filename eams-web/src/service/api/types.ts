@@ -69,3 +69,9 @@ export interface CourseUpdateDTO {
   courseName: string;
   description: string;
 }
+
+export interface PackageAddDTO {
+  packageName: string;
+  description: string;
+  price: number;
+}

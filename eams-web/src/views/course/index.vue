@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, h, onMounted, reactive, ref, shallowRef } from 'vue';
-import { NButton, NSpace, NTag } from 'naive-ui';
+import { NButton, NSpace, NTag, NTooltip } from 'naive-ui';
 import type { DataTableColumns, FormInst, FormRules } from 'naive-ui';
 import { displayText, formatDateTime } from '@/utils/eams';
 import {
   fetchAddCourse,
   fetchCourseDetail,
   fetchCoursePage,
+  fetchDeleteCourse,
   fetchOffShelfCourse,
   fetchPublishCourse,
   fetchUpdateCourse
@@ -26,6 +27,8 @@ const editingCourse = shallowRef<Course | null>(null);
 const editLoadingId = ref<number | null>(null);
 const statusCourse = shallowRef<Course | null>(null);
 const statusSaving = ref(false);
+const deleteTarget = shallowRef<Course | null>(null);
+const deleting = ref(false);
 const saving = ref(false);
 const formRef = ref<FormInst | null>(null);
 const form = reactive({ courseName: '', description: '' });
@@ -36,7 +39,9 @@ const actionBlocked = computed(
     detailCourse.value !== null ||
     showEditor.value ||
     statusCourse.value !== null ||
+    deleteTarget.value !== null ||
     saving.value ||
+    deleting.value ||
     statusSaving.value
 );
 let requestVersion = 0;
@@ -60,7 +65,13 @@ const rules: FormRules = {
   description: { max: 1000, message: '课程简介不能超过 1000 个字符', trigger: 'blur' }
 };
 const columns: DataTableColumns<Course> = [
-  { title: 'ID', key: 'id', width: 80 },
+  {
+    title: '序号',
+    key: 'rowNumber',
+    width: 80,
+    // 根据当前分页位置编号，筛选后从第一页重新计算。
+    render: (_row, index) => (pagination.page - 1) * pagination.pageSize + index + 1
+  },
   { title: '课程名称', key: 'courseName', width: 220, ellipsis: { tooltip: true } },
   {
     title: '课程简介',
@@ -85,7 +96,7 @@ const columns: DataTableColumns<Course> = [
   {
     title: '操作',
     key: 'actions',
-    width: 240,
+    width: 280,
     fixed: 'right',
     render: row =>
       h(
@@ -131,7 +142,28 @@ const columns: DataTableColumns<Course> = [
                     { default: () => (row.status === 1 ? '下架' : '上架') }
                   )
                 ]
-              : [])
+              : []),
+            h(
+              NTooltip,
+              {},
+              {
+                trigger: () =>
+                  h('span', { class: 'inline-flex' }, [
+                    h(
+                      NButton,
+                      {
+                        size: 'small',
+                        quaternary: true,
+                        type: 'error',
+                        disabled: actionBlocked.value || loading.value || ![0, 2].includes(row.status),
+                        onClick: () => confirmDelete(row)
+                      },
+                      { default: () => '删除' }
+                    )
+                  ]),
+                default: () => (row.status === 1 ? '请先下架课程，再进行删除' : '删除课程后无法恢复')
+              }
+            )
           ]
         }
       )
@@ -305,6 +337,34 @@ async function changeStatus() {
   }
 }
 
+function confirmDelete(course: Course) {
+  if (actionBlocked.value || ![0, 2].includes(course.status)) return;
+  deleteTarget.value = course;
+}
+
+function closeDelete() {
+  if (!deleting.value) deleteTarget.value = null;
+}
+
+function handleDeleteVisible(show: boolean) {
+  if (!show) closeDelete();
+}
+
+async function removeCourse() {
+  if (deleting.value || !deleteTarget.value) return;
+  deleting.value = true;
+  try {
+    // 请求使用真实ID，页面序号只负责显示。
+    const result = await fetchDeleteCourse(deleteTarget.value.id);
+    if (result.error === null) window.$message?.success('课程已删除');
+    deleteTarget.value = null;
+    // 保留筛选，最后一页删空时由列表加载逻辑自动回到有效页码。
+    await loadCourses();
+  } finally {
+    deleting.value = false;
+  }
+}
+
 onMounted(loadCourses);
 </script>
 
@@ -349,7 +409,7 @@ onMounted(loadCourses);
         :loading="loading"
         :row-key="rowKey"
         :pagination="pagination"
-        :scroll-x="1260"
+        :scroll-x="1320"
         @update:page="changePage"
         @update:page-size="changePageSize"
       />
@@ -450,6 +510,26 @@ onMounted(loadCourses);
           >
             {{ statusCourse.status === 1 ? '确认下架' : '确认上架' }}
           </NButton>
+        </NSpace>
+      </template>
+    </NModal>
+    <NModal
+      v-if="deleteTarget"
+      :show="true"
+      preset="card"
+      title="删除课程"
+      class="w-480px max-w-95vw"
+      :mask-closable="!deleting"
+      :close-on-esc="!deleting"
+      :closable="!deleting"
+      @update:show="handleDeleteVisible"
+    >
+      <p class="break-all leading-7">确定删除课程「{{ deleteTarget.courseName }}」吗？</p>
+      <p class="mt-8px text-14px" style="color: var(--eams-muted)">删除后无法恢复，请确认课程资料已不再需要。</p>
+      <template #footer>
+        <NSpace justify="end">
+          <NButton :disabled="deleting" @click="closeDelete">取消</NButton>
+          <NButton type="error" :loading="deleting" @click="removeCourse">确认删除</NButton>
         </NSpace>
       </template>
     </NModal>

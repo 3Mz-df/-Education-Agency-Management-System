@@ -18,6 +18,27 @@ vi.mock('../request', async () => {
 beforeAll(async () => {
   server = createServer(async (req, res) => {
     res.setHeader('Content-Type', 'application/json');
+    if (req.method === 'DELETE') {
+      const code = req.url === '/course/8' ? 200 : req.url === '/course/9' ? 600 : 404;
+      const message = code === 200 ? '操作成功' : code === 600 ? '请先下架课程再进行删除操作' : '课程不存在';
+      res.end(JSON.stringify({ code, message, data: null }));
+      return;
+    }
+    if (req.method === 'POST' && req.url === '/package') {
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) chunks.push(Buffer.from(chunk));
+      const data = JSON.parse(Buffer.concat(chunks).toString()) as Record<string, unknown>;
+      const valid =
+        data.packageName === 'Java入门套餐' && data.description === '' && (data.price === 199.99 || data.price === 0);
+      res.end(
+        JSON.stringify({
+          code: valid ? 200 : 400,
+          message: valid ? '操作成功' : '套餐参数不匹配',
+          data: valid ? 81 : null
+        })
+      );
+      return;
+    }
     if (req.method !== 'PUT') {
       res.end(JSON.stringify({ code: 400, message: '必须使用 PUT 请求', data: null }));
       return;
@@ -49,7 +70,7 @@ afterAll(async () => {
   await new Promise<void>((resolve, reject) => server.close(error => (error ? reject(error) : resolve())));
 });
 
-describe('课程修改与上下架接口协议', () => {
+describe('课程与套餐接口协议', () => {
   it('修改携带课程 ID，并保留用于清空简介的空字符串', async () => {
     expect(await courseApi.fetchUpdateCourse({ id: 8, courseName: 'Java基础', description: '' })).toEqual({
       data: null,
@@ -71,5 +92,24 @@ describe('课程修改与上下架接口协议', () => {
 
   it('不存在的课程保留后端错误提示', async () => {
     expect(await courseApi.fetchOffShelfCourse(999)).toEqual({ data: null, error: '课程不存在' });
+  });
+
+  it('按真实课程 ID 发送 DELETE，接受删除成功的空数据', async () => {
+    expect(await courseApi.fetchDeleteCourse(8)).toEqual({ data: null, error: null });
+  });
+
+  it('删除时保留后端的上架状态限制', async () => {
+    expect(await courseApi.fetchDeleteCourse(9)).toEqual({ data: null, error: '请先下架课程再进行删除操作' });
+  });
+
+  it('删除不存在的课程不能显示成功', async () => {
+    expect(await courseApi.fetchDeleteCourse(999)).toEqual({ data: null, error: '课程不存在' });
+  });
+
+  it.each([199.99, 0])('新增套餐通过 POST 提交数值价格 %s 和可选简介，并返回新 ID', async price => {
+    expect(await courseApi.fetchAddPackage({ packageName: 'Java入门套餐', description: '', price })).toEqual({
+      data: 81,
+      error: null
+    });
   });
 });

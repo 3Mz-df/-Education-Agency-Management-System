@@ -12,3 +12,12 @@ export function userStatusText(status: number | null) {
   if (status === 0) return '禁用';
   return displayText(status);
 }
+
+/** 保留原始输入进行校验，避免空字符串变成0或多余小数被自动舍入。 */
+export function getPackagePriceError(value: string) {
+  const price = value.trim();
+  if (!price) return '请输入套餐价格';
+  if (!/^\d+(?:\.\d{1,2})?$/.test(price)) return '请输入非负金额，小数部分最多两位';
+  if (Number(price) > 99999999.99) return '套餐价格不能超过 99999999.99 元';
+  return null;
+}

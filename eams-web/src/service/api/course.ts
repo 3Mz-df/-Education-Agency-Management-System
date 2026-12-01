@@ -1,5 +1,5 @@
 import { courseRequest } from '../request';
-import type { Course, CourseAddDTO, CourseQuery, CourseUpdateDTO, PageResult } from './types';
+import type { Course, CourseAddDTO, CourseQuery, CourseUpdateDTO, PackageAddDTO, PageResult } from './types';
 
 export function fetchCourseList() {
   return courseRequest<Course[]>({ url: '/course/list' });
@@ -27,4 +27,12 @@ export function fetchPublishCourse(id: number) {
 
 export function fetchOffShelfCourse(id: number) {
   return courseRequest<void>({ url: `/course/${id}/offShelf`, method: 'put' });
+}
+
+export function fetchDeleteCourse(id: number) {
+  return courseRequest<void>({ url: `/course/${id}`, method: 'delete' });
+}
+
+export function fetchAddPackage(data: PackageAddDTO) {
+  return courseRequest<number>({ url: '/package', method: 'post', data });
 }

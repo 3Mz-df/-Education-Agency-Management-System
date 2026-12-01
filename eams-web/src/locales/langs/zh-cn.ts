@@ -227,6 +227,7 @@ const local: App.I18n.Schema = {
     'iframe-page': '外链页面',
     home: '首页',
     course: '课程管理',
+    package: '课程套餐',
     user: '用户管理'
   },
   page: {

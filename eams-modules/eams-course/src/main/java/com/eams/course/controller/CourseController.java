@@ -76,4 +76,11 @@ public class CourseController {
         eduCourseService.offShelfCourse(id);
         return Result.success();
     }
+
+    //删除课程
+    @DeleteMapping("/{id}")
+    public Result<Void> delete(@PathVariable("id") Long id) {
+        eduCourseService.deleteCourse(id);
+        return Result.success();
+    }
 }

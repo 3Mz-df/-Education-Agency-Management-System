@@ -39,7 +39,8 @@ export function setupElegantRouter() {
       const businessMeta: Record<string, Partial<RouteMeta>> = {
         home: { icon: 'mdi:monitor-dashboard', order: 1 },
         user: { icon: 'mdi:account-group-outline', order: 2 },
-        course: { icon: 'mdi:book-open-page-variant-outline', order: 3 }
+        course: { icon: 'mdi:book-open-page-variant-outline', order: 3 },
+        package: { icon: 'mdi:package-variant-closed', order: 4 }
       };
       Object.assign(meta, businessMeta[key]);
 

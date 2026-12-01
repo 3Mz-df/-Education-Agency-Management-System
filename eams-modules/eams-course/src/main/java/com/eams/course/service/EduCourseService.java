@@ -6,6 +6,7 @@ import com.eams.course.dto.CourseAddDTO;
 import com.eams.course.dto.CourseQueryDTO;
 import com.eams.course.dto.CourseUpdateDTO;
 import com.eams.course.entity.EduCourse;
+import com.eams.course.entity.EduPackage;
 
 /**
  * 课程业务接口
@@ -29,6 +30,7 @@ public interface EduCourseService extends IService<EduCourse> {
     //课程状态 下架
     void offShelfCourse(Long id);
 
-
+    //删除课程
+    void deleteCourse(Long id);
 }
 

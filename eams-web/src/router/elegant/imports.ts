@@ -22,5 +22,6 @@ export const views: Record<LastLevelRouteKey, RouteComponent | (() => Promise<Ro
   login: () => import("@/views/_builtin/login/index.vue"),
   course: () => import("@/views/course/index.vue"),
   home: () => import("@/views/home/index.vue"),
+  package: () => import("@/views/package/index.vue"),
   user: () => import("@/views/user/index.vue"),
 };
