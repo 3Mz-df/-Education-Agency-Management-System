@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef } from 'vue';
 import { displayText, formatDateTime, userStatusText } from '@/utils/eams';
-import { fetchCoursePage, fetchCurrentUser, fetchUserPage } from '@/service/api';
+import { fetchCoursePage, fetchCurrentUser, fetchPackagePage, fetchUserPage } from '@/service/api';
 import type { SystemUser } from '@/service/api';
 import { useAppStore } from '@/store/modules/app';
 import { useAuthStore } from '@/store/modules/auth';
@@ -17,6 +17,7 @@ const loading = ref(false);
 const currentUser = shallowRef<SystemUser | null>(null);
 const userCount = ref<number | null>(null);
 const courseCount = ref<number | null>(null);
+const packageCount = ref<number | null>(null);
 const displayName = computed(() => currentUser.value?.realName || authStore.userInfo.userName);
 const avatarLetter = computed(() => displayName.value.slice(0, 1).toUpperCase());
 
@@ -24,14 +25,16 @@ async function refresh() {
   if (loading.value) return;
   loading.value = true;
   try {
-    const [user, users, courses] = await Promise.all([
+    const [user, users, courses, packages] = await Promise.all([
       fetchCurrentUser(),
       fetchUserPage({ pageNum: 1, pageSize: 1 }),
-      fetchCoursePage({ pageNum: 1, pageSize: 1 })
+      fetchCoursePage({ pageNum: 1, pageSize: 1 }),
+      fetchPackagePage({ pageNum: 1, pageSize: 1 })
     ]);
     currentUser.value = user.error === null ? user.data : null;
     userCount.value = users.error === null ? users.data.total : null;
     courseCount.value = courses.error === null ? courses.data.total : null;
+    packageCount.value = packages.error === null ? packages.data.total : null;
   } finally {
     loading.value = false;
   }
@@ -43,6 +46,10 @@ function goUsers() {
 
 function goCourses() {
   void routerPushByKey('course');
+}
+
+function goPackages() {
+  void routerPushByKey('package');
 }
 
 onMounted(refresh);
@@ -102,9 +109,24 @@ onMounted(refresh);
           <span class="overview-number">{{ courseCount ?? '—' }}</span>
           <span class="overview-unit">门课程</span>
         </div>
-        <p class="overview-description">整理课程资料，维护课程草稿。</p>
+        <p class="overview-description">维护课程资料与上下架状态。</p>
         <NButton text type="primary" @click="goCourses">
           进入课程管理
+          <template #icon><SvgIcon icon="lucide:arrow-up-right" /></template>
+        </NButton>
+      </NCard>
+      <NCard :bordered="false" class="overview-card card-wrapper">
+        <div class="overview-topline">
+          <div class="overview-icon"><SvgIcon icon="lucide:package" /></div>
+          <span class="overview-category">课程套餐</span>
+        </div>
+        <div class="overview-stat">
+          <span class="overview-number">{{ packageCount ?? '—' }}</span>
+          <span class="overview-unit">个套餐</span>
+        </div>
+        <p class="overview-description">查询套餐资料，维护名称、简介与价格。</p>
+        <NButton text type="primary" @click="goPackages">
+          进入课程套餐
           <template #icon><SvgIcon icon="lucide:arrow-up-right" /></template>
         </NButton>
       </NCard>
@@ -291,7 +313,7 @@ onMounted(refresh);
 
 .overview-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
   gap: 20px;
 }
 

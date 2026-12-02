@@ -88,7 +88,7 @@ export const generatedRoutes: GeneratedRoute[] = [
   },
   {
     name: 'package',
-    path: '/package',
+    path: '/packages',
     component: 'layout.base$view.package',
     meta: {
       title: 'package',

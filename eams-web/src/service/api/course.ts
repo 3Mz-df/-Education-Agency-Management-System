@@ -1,5 +1,15 @@
 import { courseRequest } from '../request';
-import type { Course, CourseAddDTO, CourseQuery, CourseUpdateDTO, PackageAddDTO, PageResult } from './types';
+import type {
+  Course,
+  CourseAddDTO,
+  CoursePackage,
+  CourseQuery,
+  CourseUpdateDTO,
+  PackageAddDTO,
+  PackageQuery,
+  PackageUpdateDTO,
+  PageResult
+} from './types';
 
 export function fetchCourseList() {
   return courseRequest<Course[]>({ url: '/course/list' });
@@ -35,4 +45,16 @@ export function fetchDeleteCourse(id: number) {
 
 export function fetchAddPackage(data: PackageAddDTO) {
   return courseRequest<number>({ url: '/package', method: 'post', data });
+}
+
+export function fetchPackagePage(params: PackageQuery) {
+  return courseRequest<PageResult<CoursePackage>>({ url: '/package/page', params });
+}
+
+export function fetchPackageDetail(id: number) {
+  return courseRequest<CoursePackage>({ url: `/package/${id}` });
+}
+
+export function fetchUpdatePackage(data: PackageUpdateDTO) {
+  return courseRequest<void>({ url: '/package', method: 'put', data });
 }

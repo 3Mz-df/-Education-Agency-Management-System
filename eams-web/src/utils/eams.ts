@@ -13,6 +13,13 @@ export function userStatusText(status: number | null) {
   return displayText(status);
 }
 
+export function packageStatusText(status: number | null) {
+  if (status === 0) return '草稿';
+  if (status === 1) return '上架';
+  if (status === 2) return '下架';
+  return displayText(status);
+}
+
 /** 保留原始输入进行校验，避免空字符串变成0或多余小数被自动舍入。 */
 export function getPackagePriceError(value: string) {
   const price = value.trim();

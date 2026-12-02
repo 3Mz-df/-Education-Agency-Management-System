@@ -25,7 +25,11 @@ import java.time.LocalDateTime;
 public class EduCourseServiceImpl
         extends ServiceImpl<EduCourseMapper, EduCourse>
         implements EduCourseService{
-    // 添加课程
+    /**
+     * 添加课程
+     * @param courseAddDTO
+     * @return
+     */
     @Override
     public Long addCourse(CourseAddDTO courseAddDTO) {
         //创建课程对象 保存到数据库
@@ -41,7 +45,11 @@ public class EduCourseServiceImpl
         return course.getId();
     }
 
-    // 查询获取课程详情
+    /**
+     * 查询获取课程详情
+     * @param id
+     * @return
+     */
     @Override
     public EduCourse getCourseDetail(Long id){
         EduCourse course = getById(id);
@@ -53,7 +61,11 @@ public class EduCourseServiceImpl
         }
     }
 
-    //分页查询课程
+    /**
+     * 分页查询课程
+     * @param queryDTO
+     * @return
+     */
     @Override
     public PageResult<EduCourse> pageQuery(CourseQueryDTO queryDTO){
         //创建分页对象 设置页码和每页条数
@@ -84,7 +96,10 @@ public class EduCourseServiceImpl
         );
     }
 
-    //修改课程
+    /**
+     * 修改课程
+     * @param courseUpdateDTO
+     */
     @Override
     public void updateCourse(CourseUpdateDTO courseUpdateDTO){
         //确认课程存在，查不到抛出“课程不存在”
@@ -111,7 +126,10 @@ public class EduCourseServiceImpl
         }
     }
 
-    //课程状态（上架）
+    /**
+     * 课程状态（上架）
+     * @param id
+     */
     @Override
     public void publishedCourse(Long id){
         //查询课程 不存在时在详情方法中抛出异常
@@ -147,7 +165,10 @@ public class EduCourseServiceImpl
         }
     }
 
-    //课程状态（下架）
+    /**
+     * 课程状态（下架）
+     * @param id
+     */
     @Override
     public void offShelfCourse(Long id){
         //查询课程 不存在时在详情方法中抛出异常\
@@ -174,7 +195,10 @@ public class EduCourseServiceImpl
         }
     }
 
-    //删除课程
+    /**
+     * 删除课程
+     * @param id
+     */
     @Override
     public void deleteCourse(Long id){
         //查询课程 不存在时在详情方法中抛出异常

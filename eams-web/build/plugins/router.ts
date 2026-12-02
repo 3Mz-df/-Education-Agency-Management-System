@@ -19,6 +19,9 @@ export function setupElegantRouter() {
         return `/login/:module(${moduleReg})?`;
       }
 
+      // 避免开发服务器将/package解析成项目根目录的package.json。
+      if (key === 'package') return '/packages';
+
       return routePath;
     },
     onRouteMetaGen(routeName) {

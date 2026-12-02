@@ -75,3 +75,24 @@ export interface PackageAddDTO {
   description: string;
   price: number;
 }
+
+export interface CoursePackage {
+  id: number;
+  packageName: string;
+  description: string | null;
+  price: number;
+  status: number;
+  createTime: string | null;
+  updateTime: string | null;
+}
+
+export interface PackageQuery {
+  pageNum: number;
+  pageSize: number;
+  keyword?: string;
+  status?: number;
+}
+
+export interface PackageUpdateDTO extends PackageAddDTO {
+  id: number;
+}
