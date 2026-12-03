@@ -71,6 +71,23 @@ beforeAll(async () => {
       res.end(JSON.stringify({ code: valid ? 200 : 400, message: '修改参数不匹配', data: null }));
       return;
     }
+    if (
+      (req.method === 'PUT' && ['/package/81/publish', '/package/82/offShelf'].includes(url.pathname)) ||
+      (req.method === 'DELETE' && url.pathname === '/package/83')
+    ) {
+      res.end(JSON.stringify({ code: 200, message: '操作成功', data: null }));
+      return;
+    }
+    const actionErrors: Record<string, string> = {
+      'PUT /package/82/publish': '套餐已上架，请勿重复操作',
+      'PUT /package/81/offShelf': '当前套餐状态不允许下架',
+      'DELETE /package/82': '已上架的套餐要求先下架'
+    };
+    const actionError = actionErrors[`${req.method} ${url.pathname}`];
+    if (actionError) {
+      res.end(JSON.stringify({ code: 600, message: actionError, data: null }));
+      return;
+    }
     res.end(JSON.stringify({ code: 404, message: '套餐不存在', data: null }));
   });
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -81,7 +98,7 @@ afterAll(async () => {
   await new Promise<void>((resolve, reject) => server.close(error => (error ? reject(error) : resolve())));
 });
 
-describe('套餐详情、分页与修改接口协议', () => {
+describe('套餐查询、修改与状态操作接口协议', () => {
   it('分页发送页码、每页条数、中文关键词和草稿状态0', async () => {
     expect(await packageApi.fetchPackagePage({ pageNum: 2, pageSize: 5, keyword: 'Java入门', status: 0 })).toEqual({
       data: { pageNum: 2, pageSize: 5, total: 6, pages: 2, list: [packageRecord] },
@@ -122,5 +139,37 @@ describe('套餐详情、分页与修改接口协议', () => {
       data: null,
       error: '套餐不存在'
     });
+  });
+
+  it('上架通过PUT请求发送真实套餐ID，接受空业务数据', async () => {
+    expect(await packageApi.fetchPublishPackage(81)).toEqual({ data: null, error: null });
+  });
+
+  it('下架匹配后端offShelf路径，使用PUT请求', async () => {
+    expect(await packageApi.fetchOffShelfPackage(82)).toEqual({ data: null, error: null });
+  });
+
+  it('删除通过DELETE请求发送真实套餐ID', async () => {
+    expect(await packageApi.fetchDeletePackage(83)).toEqual({ data: null, error: null });
+  });
+
+  it('重复上架保留后端错误，不能显示为成功', async () => {
+    expect(await packageApi.fetchPublishPackage(82)).toEqual({ data: null, error: '套餐已上架，请勿重复操作' });
+  });
+
+  it('草稿下架保留后端状态限制', async () => {
+    expect(await packageApi.fetchOffShelfPackage(81)).toEqual({ data: null, error: '当前套餐状态不允许下架' });
+  });
+
+  it('上架套餐删除失败时保留后端提示', async () => {
+    expect(await packageApi.fetchDeletePackage(82)).toEqual({ data: null, error: '已上架的套餐要求先下架' });
+  });
+
+  it.each([
+    { action: '上架', request: packageApi.fetchPublishPackage },
+    { action: '下架', request: packageApi.fetchOffShelfPackage },
+    { action: '删除', request: packageApi.fetchDeletePackage }
+  ])('$action已不存在的套餐时返回业务错误', async ({ request }) => {
+    expect(await request(999)).toEqual({ data: null, error: '套餐不存在' });
   });
 });

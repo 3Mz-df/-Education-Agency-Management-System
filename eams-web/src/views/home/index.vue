@@ -124,7 +124,7 @@ onMounted(refresh);
           <span class="overview-number">{{ packageCount ?? '—' }}</span>
           <span class="overview-unit">个套餐</span>
         </div>
-        <p class="overview-description">查询套餐资料，维护名称、简介与价格。</p>
+        <p class="overview-description">维护套餐资料、价格与上下架状态。</p>
         <NButton text type="primary" @click="goPackages">
           进入课程套餐
           <template #icon><SvgIcon icon="lucide:arrow-up-right" /></template>

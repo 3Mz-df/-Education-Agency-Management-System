@@ -58,3 +58,15 @@ export function fetchPackageDetail(id: number) {
 export function fetchUpdatePackage(data: PackageUpdateDTO) {
   return courseRequest<void>({ url: '/package', method: 'put', data });
 }
+
+export function fetchPublishPackage(id: number) {
+  return courseRequest<void>({ url: `/package/${id}/publish`, method: 'put' });
+}
+
+export function fetchOffShelfPackage(id: number) {
+  return courseRequest<void>({ url: `/package/${id}/offShelf`, method: 'put' });
+}
+
+export function fetchDeletePackage(id: number) {
+  return courseRequest<void>({ url: `/package/${id}`, method: 'delete' });
+}

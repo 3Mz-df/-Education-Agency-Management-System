@@ -11,6 +11,7 @@ import com.eams.course.dto.PackageAddDTO;
 import com.eams.course.dto.PackageQueryDTO;
 import com.eams.course.dto.PackageUpdateDTO;
 import com.eams.course.entity.EduPackage;
+import com.eams.course.enums.PackageStatus;
 import com.eams.course.mapper.EduPackageMapper;
 import com.eams.course.service.EduPackageService;
 import org.springframework.stereotype.Service;
@@ -34,7 +35,7 @@ public class EduPackageServiceImpl extends ServiceImpl<EduPackageMapper, EduPack
     eduPackage.setDescription(packageAddDTO.getDescription());
     eduPackage.setPrice(packageAddDTO.getPrice());
     //新增套餐默认为草稿
-    eduPackage.setStatus(0);
+    eduPackage.setStatus(PackageStatus.DRAFT.getCode());
     //保存到数据库
     boolean saved = this.save(eduPackage);
     if (!saved) {
@@ -116,6 +117,100 @@ public class EduPackageServiceImpl extends ServiceImpl<EduPackageMapper, EduPack
         boolean updated = this.update(wrapper);
         if (!updated){
             throw new BizException("套餐修改失败,请稍后再试");
+        }
+    }
+
+    /**
+     * 上架套餐
+     * @param id
+     */
+    @Override
+    public void publishPackage(Long id) {
+        //确认套餐存在
+        EduPackage eduPackage = this.getPackageDetail(id);
+        Integer currentStatus = eduPackage.getStatus();
+        if (currentStatus == null) {
+            throw new BizException("套餐状态异常，无法上架");
+        }
+        //不允许重复上架
+        if (currentStatus == PackageStatus.PUBLISHED.getCode()){
+            throw new BizException("套餐已上架，请勿重复操作");
+        }
+        //只允许草稿或下架状态套餐上架
+        if (currentStatus != PackageStatus.DRAFT.getCode() && currentStatus != PackageStatus.OFF_SHELF.getCode()){
+            throw new BizException("当前套餐状态不允许上架");
+        }
+        //指定要修改的套餐，要更新的字段
+        LambdaUpdateWrapper<EduPackage> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(EduPackage::getId, id)
+                .eq(EduPackage::getStatus, currentStatus)
+                .set(EduPackage::getStatus, PackageStatus.PUBLISHED.getCode())
+                .set(EduPackage::getUpdateTime, LocalDateTime.now());
+        boolean updated = this.update(wrapper);
+        if (!updated){
+            throw new BizException("套餐上架失败,请稍后再试");
+        }
+    }
+
+    /**
+     * 下架套餐
+     * @param id
+     */
+    @Override
+    public void offShelfPackage(Long id) {
+        //确认套餐存在
+        EduPackage eduPackage = this.getPackageDetail(id);
+        Integer currentStatus = eduPackage.getStatus();
+        if (currentStatus == null) {
+            throw new BizException("套餐状态异常，无法下架");
+        }
+        //不允许重复下架
+        if (currentStatus == PackageStatus.OFF_SHELF.getCode()){
+            throw new BizException("套餐已下架，请勿重复操作");
+        }
+        //只允许已上架状态的套餐下架
+        if (currentStatus != PackageStatus.PUBLISHED.getCode()){
+            throw new BizException("当前套餐状态不允许下架");
+        }
+        //指定要修改的套餐，要更新的字段
+        LambdaUpdateWrapper<EduPackage> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(EduPackage::getId, id)
+                .eq(EduPackage::getStatus, currentStatus)
+                .set(EduPackage::getStatus, PackageStatus.OFF_SHELF.getCode())
+                .set(EduPackage::getUpdateTime, LocalDateTime.now());
+        boolean updated = this.update(wrapper);
+        if (!updated){
+            throw new BizException("套餐下架失败,请稍后再试");
+        }
+    }
+
+    /**
+     * 删除套餐
+     * @param id
+     */
+    @Override
+    public void deletePackage(Long id){
+        //确认套餐存在
+        EduPackage eduPackage = this.getPackageDetail(id);
+        Integer currentStatus = eduPackage.getStatus();
+        if (currentStatus == null){
+            throw new BizException("套餐状态异常，无法删除");
+        }
+        //已上架的套餐要求先下架
+        if (currentStatus == PackageStatus.PUBLISHED.getCode()) {
+            throw new BizException("已上架的套餐要求先下架");
+        }
+        //只允许删除已下架或草稿套餐
+        if (currentStatus != PackageStatus.DRAFT.getCode() && currentStatus != PackageStatus.OFF_SHELF.getCode()) {
+            throw new BizException("当前套餐状态不允许删除");
+        }
+        //匹配id 避免套餐在执行前一刻被上架导致误删
+        LambdaQueryWrapper<EduPackage> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(EduPackage::getId, id)
+                .eq(EduPackage::getStatus, currentStatus);
+        boolean deleted = this.remove(wrapper);
+        if (!deleted){
+            throw new BizException("套餐删除失败,请稍后再试");
         }
     }
 }

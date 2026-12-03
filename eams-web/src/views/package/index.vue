@@ -1,15 +1,18 @@
 <script setup lang="ts">
 import { computed, h, onMounted, reactive, ref, shallowRef } from 'vue';
-import { NButton, NSpace, NTag } from 'naive-ui';
+import { NButton, NSpace, NTag, NTooltip } from 'naive-ui';
 import type { DataTableColumns } from 'naive-ui';
 import { displayText, formatDateTime, packageStatusText } from '@/utils/eams';
 import { fetchPackageDetail, fetchPackagePage } from '@/service/api';
 import type { CoursePackage } from '@/service/api';
+import { useAppStore } from '@/store/modules/app';
+import PackageAction from './modules/package-action.vue';
 import PackageDetail from './modules/package-detail.vue';
 import PackageEditor from './modules/package-editor.vue';
 
 defineOptions({ name: 'CoursePackage' });
 
+const appStore = useAppStore();
 const packages = shallowRef<CoursePackage[]>([]);
 const loading = ref(false);
 const loadError = ref('');
@@ -20,8 +23,14 @@ const editorOpen = ref(false);
 const editingPackage = shallowRef<CoursePackage | null>(null);
 const detailPackage = shallowRef<CoursePackage | null>(null);
 const opening = shallowRef<{ id: number; mode: 'detail' | 'edit' } | null>(null);
+const actionTarget = shallowRef<{ packageData: CoursePackage; action: 'publish' | 'offShelf' | 'delete' } | null>(null);
 const actionBlocked = computed(
-  () => loading.value || opening.value !== null || editorOpen.value || detailPackage.value !== null
+  () =>
+    loading.value ||
+    opening.value !== null ||
+    editorOpen.value ||
+    detailPackage.value !== null ||
+    actionTarget.value !== null
 );
 const pagination = reactive({
   page: 1,
@@ -37,7 +46,7 @@ const statusOptions = [
 ];
 let requestVersion = 0;
 
-const columns: DataTableColumns<CoursePackage> = [
+const columns = computed<DataTableColumns<CoursePackage>>(() => [
   {
     title: '序号',
     key: 'rowNumber',
@@ -74,8 +83,9 @@ const columns: DataTableColumns<CoursePackage> = [
   {
     title: '操作',
     key: 'actions',
-    width: 150,
-    fixed: 'right',
+    width: 280,
+    // 窄屏下允许操作列随表格滚动，避免遮住套餐名称等内容。
+    fixed: appStore.isMobile ? undefined : 'right',
     render: row =>
       h(
         NSpace,
@@ -105,12 +115,51 @@ const columns: DataTableColumns<CoursePackage> = [
                 onClick: () => openPackage(row.id, 'edit')
               },
               { default: () => '编辑' }
+            ),
+            ...([0, 1, 2].includes(row.status)
+              ? [
+                  h(
+                    NButton,
+                    {
+                      size: 'small',
+                      quaternary: true,
+                      type: row.status === 1 ? 'warning' : 'success',
+                      disabled: actionBlocked.value,
+                      onClick: () => confirmAction(row, 'status')
+                    },
+                    { default: () => (row.status === 1 ? '下架' : '上架') }
+                  )
+                ]
+              : []),
+            h(
+              NTooltip,
+              {},
+              {
+                trigger: () =>
+                  h('span', { class: 'inline-flex' }, [
+                    h(
+                      NButton,
+                      {
+                        size: 'small',
+                        quaternary: true,
+                        type: 'error',
+                        disabled: actionBlocked.value || ![0, 2].includes(row.status),
+                        onClick: () => confirmAction(row, 'delete')
+                      },
+                      { default: () => '删除' }
+                    )
+                  ]),
+                default: () => {
+                  if (row.status === 1) return '请先下架套餐，再进行删除';
+                  return [0, 2].includes(row.status) ? '删除套餐后无法恢复' : '当前套餐状态不允许删除';
+                }
+              }
             )
           ]
         }
       )
   }
-];
+]);
 
 function rowKey(row: CoursePackage) {
   return row.id;
@@ -216,6 +265,25 @@ async function handleSaved() {
   await loadPackages();
 }
 
+function confirmAction(packageData: CoursePackage, mode: 'status' | 'delete') {
+  if (actionBlocked.value || ![0, 1, 2].includes(packageData.status)) return;
+  if (mode === 'delete' && ![0, 2].includes(packageData.status)) return;
+  actionTarget.value = {
+    packageData,
+    action: mode === 'delete' ? 'delete' : packageData.status === 1 ? 'offShelf' : 'publish'
+  };
+}
+
+function closeAction() {
+  actionTarget.value = null;
+}
+
+async function handleActionFinished() {
+  closeAction();
+  // 沿用已查询的筛选条件；删空末页时由列表加载逻辑回到有效页码。
+  await loadPackages();
+}
+
 onMounted(loadPackages);
 </script>
 
@@ -260,7 +328,7 @@ onMounted(loadPackages);
         :loading="loading"
         :row-key="rowKey"
         :pagination="pagination"
-        :scroll-x="1240"
+        :scroll-x="1370"
         @update:page="changePage"
         @update:page-size="changePageSize"
       />
@@ -273,5 +341,12 @@ onMounted(loadPackages);
       @saved="handleSaved"
     />
     <PackageDetail v-if="detailPackage" :package-data="detailPackage" @close="closeDetail" />
+    <PackageAction
+      v-if="actionTarget"
+      :package-data="actionTarget.packageData"
+      :action="actionTarget.action"
+      @close="closeAction"
+      @finished="handleActionFinished"
+    />
   </div>
 </template>

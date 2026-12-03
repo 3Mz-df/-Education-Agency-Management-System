@@ -11,15 +11,48 @@ import com.eams.course.entity.EduPackage;
  * 课程套餐业务接口
  */
 public interface EduPackageService extends IService<EduPackage> {
-    //新增套餐
+    /**
+     * 新增套餐
+     * @param packageAddDTO
+     * @return
+     */
     Long addPackage(PackageAddDTO packageAddDTO);
 
-    //根据ID查询套餐详情
+    /**
+     * 根据ID查询套餐详情
+     * @param id
+     * @return
+     */
     EduPackage getPackageDetail(Long id);
 
-    //套餐分页查询
+    /**
+     * 根据条件分页查询套餐
+     * @param packageQueryDTO
+     * @return
+     */
     PageResult<EduPackage> pageQuery(PackageQueryDTO packageQueryDTO);
 
-    //套餐修改
+    /**
+     * 修改套餐
+     * @param packageUpdateDTO
+     */
     void updatePackage(PackageUpdateDTO packageUpdateDTO);
+
+    /**
+     * 上架套餐
+     * @param id
+     */
+    void publishPackage(Long id);
+
+    /**
+     * 下架套餐
+     * @param id
+     */
+    void offShelfPackage(Long id);
+
+    /**
+     * 删除套餐
+     * @param id
+     */
+    void deletePackage(Long id);
 }
