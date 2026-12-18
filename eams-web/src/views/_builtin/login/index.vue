@@ -73,20 +73,12 @@ const loginThemeOverrides = computed<GlobalThemeOverrides>(() => {
 
     <main class="login-layout">
       <section class="login-brand" aria-label="EAMS 教培管理系统">
-        <p class="brand-eyebrow">EDUCATION · MANAGEMENT</p>
-        <div class="login-calligraphy" aria-hidden="true">
-          <span>学无止境</span>
-          <div class="calligraphy-meta">
-            <span>EAMS</span>
-            <span class="calligraphy-seal">教培</span>
-          </div>
-        </div>
+        <p class="brand-eyebrow">EDUCATION MANAGEMENT SYSTEM</p>
+        <p class="login-brand-mark" aria-hidden="true">EAMS</p>
+        <span class="brand-rule" aria-hidden="true"></span>
         <div class="brand-caption">
-          <span class="brand-rule" aria-hidden="true"></span>
-          <div>
-            <p>让教学与管理有序连接</p>
-            <span>专注教学，从容管理。</span>
-          </div>
+          <p class="brand-tagline">让教学与管理有序连接</p>
+          <p class="brand-subtitle">专注教学，从容管理。</p>
         </div>
       </section>
 
@@ -219,87 +211,51 @@ const loginThemeOverrides = computed<GlobalThemeOverrides>(() => {
 
 .login-brand {
   display: flex;
-  min-height: 476px;
   flex-direction: column;
-  justify-content: space-between;
-  padding: 30px 0 22px 8px;
+  align-items: flex-start;
+  padding: 0 0 clamp(24px, 7vh, 64px) 8px;
 }
 
 .brand-eyebrow {
-  color: #8b9784;
+  color: #a3af9a;
   font-size: 11px;
   font-weight: 500;
-  letter-spacing: 0.28em;
+  letter-spacing: 0.24em;
 }
 
-.login-calligraphy {
-  display: flex;
-  align-items: flex-start;
-  gap: 22px;
-  margin: 24px 0 24px 56px;
-  color: #dfe5d7;
-}
-
-.login-calligraphy > span {
-  font-family: var(--eams-display-font);
-  font-size: 56px;
-  font-weight: 400;
-  letter-spacing: 0.18em;
-  line-height: 1.35;
-  writing-mode: vertical-rl;
-}
-
-.calligraphy-meta {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 20px;
-  padding-top: 52px;
-}
-
-.calligraphy-meta > span:first-child {
-  color: #929e8b;
+.login-brand-mark {
+  margin-top: 14px;
+  color: #e2e7d9;
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: 12px;
-  letter-spacing: 0.2em;
-  writing-mode: vertical-rl;
-}
-
-.calligraphy-seal {
-  padding: 6px 4px;
-  border: 1px solid #a46958;
-  color: #bf8473;
-  font-family: var(--eams-display-font);
-  font-size: 16px;
-  letter-spacing: 0.15em;
-  writing-mode: vertical-rl;
-}
-
-.brand-caption {
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
+  font-size: clamp(58px, 7vw, 112px);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.06em;
 }
 
 .brand-rule {
-  width: 28px;
+  width: 40px;
   height: 1px;
-  margin-top: 11px;
-  background: #7b8974;
+  margin: 24px 0 18px;
+  background: #9d765f;
 }
 
-.brand-caption p {
-  color: #c0cbb6;
-  font-size: 17px;
-  font-weight: 400;
-  letter-spacing: 0.1em;
+.brand-caption {
+  display: grid;
+  gap: 8px;
 }
 
-.brand-caption div > span {
-  display: block;
-  margin-top: 10px;
-  color: #87957e;
-  font-size: 12px;
+.brand-tagline {
+  color: #d0d9c7;
+  font-size: clamp(16px, 1.65vw, 22px);
+  line-height: 1.5;
+  letter-spacing: 0.06em;
+}
+
+.brand-subtitle {
+  color: #a3af9a;
+  font-size: 13px;
+  line-height: 1.6;
   letter-spacing: 0.08em;
 }
 
@@ -451,12 +407,17 @@ const loginThemeOverrides = computed<GlobalThemeOverrides>(() => {
 }
 
 .login-screen--light .login-wordmark > span,
-.login-screen--light .login-calligraphy {
+.login-screen--light .login-brand-mark {
   color: #3d4b36;
 }
 
-.login-screen--light .brand-caption p {
-  color: #627457;
+.login-screen--light .brand-tagline {
+  color: #40503a;
+}
+
+.login-screen--light .brand-eyebrow,
+.login-screen--light .brand-subtitle {
+  color: #56664e;
 }
 
 @keyframes panel-enter {
@@ -486,10 +447,6 @@ const loginThemeOverrides = computed<GlobalThemeOverrides>(() => {
   .login-panel {
     padding-right: 30px;
     padding-left: 30px;
-  }
-
-  .brand-caption p {
-    font-size: 14px;
   }
 }
 

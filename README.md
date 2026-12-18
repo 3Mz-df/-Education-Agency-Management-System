@@ -17,3 +17,5 @@ http://localhost:8085/doc.html (课程)
 
 前端：
 http://localhost:9527/login   
+cd D:\Project1\eams-parent\eams-web
+pnpm dev

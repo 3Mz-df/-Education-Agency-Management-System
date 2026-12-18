@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef } from 'vue';
+import { useDateFormat, useIntervalFn, useNow } from '@vueuse/core';
 import { displayText, formatDateTime, userStatusText } from '@/utils/eams';
 import { fetchCoursePage, fetchCurrentUser, fetchPackagePage, fetchUserPage } from '@/service/api';
 import type { SystemUser } from '@/service/api';
@@ -20,6 +21,8 @@ const courseCount = ref<number | null>(null);
 const packageCount = ref<number | null>(null);
 const displayName = computed(() => currentUser.value?.realName || authStore.userInfo.userName);
 const avatarLetter = computed(() => displayName.value.slice(0, 1).toUpperCase());
+const now = useNow({ scheduler: update => useIntervalFn(update, 1000) });
+const currentTime = useDateFormat(now, 'HH:mm:ss');
 
 async function refresh() {
   if (loading.value) return;
@@ -71,17 +74,9 @@ onMounted(refresh);
     <section class="welcome-panel" aria-label="欢迎进入教培管理工作台">
       <img :src="inkLandscape" class="welcome-landscape" alt="" aria-hidden="true" />
       <div class="welcome-content">
-        <p class="welcome-kicker">
-          <span></span>
-          一方书院 · 有序教务
-        </p>
         <h2>你好，{{ displayName }}</h2>
-        <p class="welcome-description">让教学有序，让管理从容。</p>
       </div>
-      <div class="welcome-signature" aria-hidden="true">
-        <span>以学为本</span>
-        <span class="welcome-seal">教务</span>
-      </div>
+      <time class="welcome-clock" :datetime="currentTime">{{ currentTime }}</time>
     </section>
 
     <div class="overview-grid">
@@ -209,8 +204,9 @@ onMounted(refresh);
 .welcome-panel {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  gap: 8px 24px;
   min-height: 184px;
   padding: 28px 34px;
   overflow: hidden;
@@ -251,24 +247,7 @@ onMounted(refresh);
   z-index: 1;
 }
 
-.welcome-kicker {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: rgb(var(--primary-color));
-  font-size: 11px;
-  letter-spacing: 0.1em;
-}
-
-.welcome-kicker > span {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: currentColor;
-}
-
 .welcome-content h2 {
-  margin-top: 14px;
   color: var(--eams-heading);
   font-family: var(--eams-display-font);
   font-size: 34px;
@@ -277,38 +256,18 @@ onMounted(refresh);
   line-height: 1.4;
 }
 
-.welcome-description {
-  margin-top: 8px;
-  color: var(--eams-muted);
-  font-size: 13px;
-  letter-spacing: 0.05em;
-}
-
-.welcome-signature {
+.welcome-clock {
   position: relative;
   z-index: 1;
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  padding-right: 8px;
-}
-
-.welcome-signature > span {
+  margin-inline-start: auto;
   color: var(--eams-heading);
-  font-family: var(--eams-display-font);
-  font-size: 23px;
+  font-family: 'Cascadia Mono', Consolas, monospace;
+  font-size: clamp(26px, 3.35vw, 50px);
   font-weight: 400;
-  letter-spacing: 0.16em;
-  writing-mode: vertical-rl;
-}
-
-.welcome-signature .welcome-seal {
-  margin-top: 32px;
-  padding: 5px 3px;
-  border: 1px solid currentColor;
-  color: rgb(var(--primary-color));
-  font-size: 12px;
-  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
 }
 
 .overview-grid {
@@ -417,10 +376,6 @@ onMounted(refresh);
 
   .welcome-content h2 {
     font-size: 28px;
-  }
-
-  .welcome-signature {
-    display: none;
   }
 
   .overview-grid {

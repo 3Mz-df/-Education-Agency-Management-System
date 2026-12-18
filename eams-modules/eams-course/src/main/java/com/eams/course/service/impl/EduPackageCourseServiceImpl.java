@@ -36,6 +36,34 @@ public class EduPackageCourseServiceImpl extends ServiceImpl<EduPackageCourseMap
         this.eduCourseMapper = eduCourseMapper;
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<EduCourse> listPackageCourses(Long packageId) {
+        if (packageId == null || packageId <= 0) {
+            throw new BizException(ResultCode.VALIDATE_FAILED, "套餐id必须是正数");
+        }
+        if (eduPackageMapper.selectById(packageId) == null) {
+            throw new BizException(ResultCode.NOT_FOUND, "套餐不存在");
+        }
+
+        // 中间表只记录关联，先查出这个套餐的课程 ID。
+        List<EduPackageCourse> relations = this.list(new LambdaQueryWrapper<EduPackageCourse>()
+                .select(EduPackageCourse::getCourseId)
+                .eq(EduPackageCourse::getPackageId, packageId));
+        if (relations.isEmpty()) {
+            return List.of();
+        }
+        List<Long> courseIds = new ArrayList<>(relations.size());
+        for (EduPackageCourse relation : relations) {
+            courseIds.add(relation.getCourseId());
+        }
+
+        // 按课程 ID 批量查询详情，让返回顺序保持一致。
+        return eduCourseMapper.selectList(new LambdaQueryWrapper<EduCourse>()
+                .in(EduCourse::getId, courseIds)
+                .orderByAsc(EduCourse::getId));
+    }
+
     /**
      * 设置套餐包含的课程，整体替换原有的关联 实现
      * @param packageId

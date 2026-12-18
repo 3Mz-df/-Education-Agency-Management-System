@@ -2,9 +2,12 @@ package com.eams.course.controller;
 
 import com.eams.common.api.Result;
 import com.eams.course.dto.PackageCourseUpdateDTO;
+import com.eams.course.entity.EduCourse;
 import com.eams.course.service.EduPackageCourseService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/package")
@@ -13,6 +16,12 @@ public class PackageCourseController {
 
     public PackageCourseController(EduPackageCourseService eduPackageCourseService){
         this.eduPackageCourseService = eduPackageCourseService;
+    }
+
+    @GetMapping("/{packageId}/courses")
+    public Result<List<EduCourse>> listCourses(@PathVariable("packageId") Long packageId) {
+        List<EduCourse> courses = eduPackageCourseService.listPackageCourses(packageId);
+        return Result.success(courses);
     }
 
     @PutMapping("/{packageId}/courses")
