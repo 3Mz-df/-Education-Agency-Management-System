@@ -18,12 +18,23 @@ public class PackageCourseController {
         this.eduPackageCourseService = eduPackageCourseService;
     }
 
+    /**
+     * 根据套餐id查询课程列表
+     * @param packageId
+     * @return
+     */
     @GetMapping("/{packageId}/courses")
     public Result<List<EduCourse>> listCourses(@PathVariable("packageId") Long packageId) {
         List<EduCourse> courses = eduPackageCourseService.listPackageCourses(packageId);
         return Result.success(courses);
     }
 
+    /**
+     * 设置套餐关联课程
+     * @param packageId
+     * @param dto
+     * @return
+     */
     @PutMapping("/{packageId}/courses")
     public Result<Void> updateCourses(@PathVariable("packageId") Long packageId, @Valid @RequestBody PackageCourseUpdateDTO dto) {
         //把这个套餐课程整批替换为请求中给出的列表

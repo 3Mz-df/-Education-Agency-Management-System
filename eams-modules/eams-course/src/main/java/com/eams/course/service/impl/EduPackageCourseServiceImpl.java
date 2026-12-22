@@ -31,11 +31,16 @@ public class EduPackageCourseServiceImpl extends ServiceImpl<EduPackageCourseMap
     //用于查询课程
     private final EduCourseMapper eduCourseMapper;
     //注入mapper对象
-    public EduPackageCourseServiceImpl(EduPackageMapper eduPackageMapper, EduCourseMapper eduCourseMapper){
+    public EduPackageCourseServiceImpl(EduPackageMapper eduPackageMapper, EduCourseMapper eduCourseMapper) {
         this.eduPackageMapper = eduPackageMapper;
         this.eduCourseMapper = eduCourseMapper;
     }
 
+    /**
+     * 根据套餐id查询课程列表
+     * @param packageId
+     * @return
+     */
     @Override
     @Transactional(readOnly = true)
     public List<EduCourse> listPackageCourses(Long packageId) {

@@ -11,10 +11,13 @@ import com.eams.course.dto.PackageAddDTO;
 import com.eams.course.dto.PackageQueryDTO;
 import com.eams.course.dto.PackageUpdateDTO;
 import com.eams.course.entity.EduPackage;
+import com.eams.course.entity.EduPackageCourse;
 import com.eams.course.enums.PackageStatus;
+import com.eams.course.mapper.EduPackageCourseMapper;
 import com.eams.course.mapper.EduPackageMapper;
 import com.eams.course.service.EduPackageService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 
@@ -23,6 +26,12 @@ import java.time.LocalDateTime;
  */
 @Service
 public class EduPackageServiceImpl extends ServiceImpl<EduPackageMapper, EduPackage> implements EduPackageService {
+
+    private final EduPackageCourseMapper eduPackageCourseMapper;
+
+    public EduPackageServiceImpl(EduPackageCourseMapper eduPackageCourseMapper) {
+        this.eduPackageCourseMapper = eduPackageCourseMapper;
+    }
 
     /**
      * 新增套餐
@@ -189,9 +198,15 @@ public class EduPackageServiceImpl extends ServiceImpl<EduPackageMapper, EduPack
      * @param id
      */
     @Override
-    public void deletePackage(Long id){
-        //确认套餐存在
-        EduPackage eduPackage = this.getPackageDetail(id);
+    @Transactional
+    public void deletePackage(Long id) {
+        // 和修改课程关联时一样，先锁住套餐记录。
+        EduPackage eduPackage = this.getOne(new LambdaQueryWrapper<EduPackage>()
+                .eq(EduPackage::getId, id)
+                .last("FOR UPDATE"));
+        if (eduPackage == null) {
+            throw new BizException(ResultCode.NOT_FOUND, "套餐不存在");
+        }
         Integer currentStatus = eduPackage.getStatus();
         if (currentStatus == null){
             throw new BizException("套餐状态异常，无法删除");
@@ -204,7 +219,11 @@ public class EduPackageServiceImpl extends ServiceImpl<EduPackageMapper, EduPack
         if (currentStatus != PackageStatus.DRAFT.getCode() && currentStatus != PackageStatus.OFF_SHELF.getCode()) {
             throw new BizException("当前套餐状态不允许删除");
         }
-        //匹配id 避免套餐在执行前一刻被上架导致误删
+        // 先从中间表清理当前套餐的关联，再删除套餐本身。
+        eduPackageCourseMapper.delete(new LambdaQueryWrapper<EduPackageCourse>()
+                .eq(EduPackageCourse::getPackageId, id));
+
+        // 按套餐 ID 和已检查的状态删除。
         LambdaQueryWrapper<EduPackage> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(EduPackage::getId, id)
                 .eq(EduPackage::getStatus, currentStatus);
